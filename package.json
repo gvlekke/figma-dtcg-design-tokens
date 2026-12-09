@@ -1,6 +1,6 @@
 {
   "name": "figma-dtcg-design-tokens",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Figma plugin: export variables & styles as W3C DTCG design tokens and push them to a GitLab repository",
   "license": "Apache-2.0",

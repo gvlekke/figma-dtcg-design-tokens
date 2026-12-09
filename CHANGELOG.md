@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Changed
 
 - The token hint in Settings, the 401 and 403 error messages and the README now cover GitLab fine-grained personal access tokens, and the README lists the exact permissions the plugin needs.
