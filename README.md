@@ -114,8 +114,33 @@ Every generated file is validated against the official DTCG 2025.10 JSON schemas
 | Effect style | `shadow` (an array for multi-shadow styles, `inset: true` for inner shadows) |
 | Paint style, solid | `color` |
 | Paint style, gradient | `gradient` with stops |
-| Variables bound inside a style | references to the corresponding tokens |
+| Variables bound inside a style (text, solid paint, shadow fields) | references to the corresponding tokens |
+| Effect style on a component or one of its layers | `shadow` reference in `component-styles.tokens.json`, see below |
 | Grid styles, image paints, blur effects | skipped, reported as warnings |
+
+### Effect styles on components
+
+Figma variables cannot hold a shadow, so the plugin reads effect styles from the components themselves, on every page, and writes them to `component-styles.tokens.json`:
+
+```json
+{
+  "component-styles": {
+    "Menu": {
+      "elevation": { "$type": "shadow", "$value": "{styles.shadow.elevation.2}" },
+      "Panel": { "elevation": { "$type": "shadow", "$value": "{styles.shadow.elevation.4}" } }
+    },
+    "Button": {
+      "elevation": { "$type": "shadow", "$value": "{styles.shadow.elevation.2}" },
+      "state-hover": { "elevation": { "$type": "shadow", "$value": "{styles.shadow.elevation.4}" } }
+    }
+  }
+}
+```
+
+- The component (set) name is the group; slashes in it become nested groups.
+- An effect style on an inner layer adds the layer names from the component root to that layer. Nested instances are not entered: their shadows belong to the instanced component.
+- For component sets the default variant is exported, plus every variant whose effect style differs from it, under a group named after the differing variant properties (`state-hover`). A variant that drops the default's effect style gets a transparent zero shadow with `$extensions["io.github.gvlekke.figma-dtcg-design-tokens"].effectStyle: "none"`, so a transform can emit `box-shadow: none`.
+- Components without effect styles are left out. Effect styles from a library are emitted as references with a warning, like library variables.
 
 The **Tokens** tab lists every conversion warning, and **Download .zip** gets you the same files without touching GitLab.
 

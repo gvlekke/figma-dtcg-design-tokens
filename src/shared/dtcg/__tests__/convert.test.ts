@@ -63,6 +63,7 @@ describe("convertExport", () => {
 
   it("emits one file per single-mode collection, per mode for multi-mode, styles and resolver", () => {
     expect(result.files.map((f) => f.path).sort()).toEqual([
+      "component-styles.tokens.json",
       "primitives.tokens.json",
       "resolver.json",
       "semantic-colors/dark.tokens.json",
@@ -238,6 +239,15 @@ describe("convertExport", () => {
     expect(token.$value[1].inset).toBe(true);
   });
 
+  it("emits references for variables bound inside effect styles", () => {
+    const styles = fileByPath(result, "styles.tokens.json").content;
+    const [bound, literal] = get(styles, ["styles", "shadow", "elevation", "2"]).$value;
+    expect(bound.color).toBe("{primitives.blue.500}");
+    expect(bound.blur).toBe("{primitives.space.md}");
+    expect(bound.offsetX).toEqual({ value: 0, unit: "px" });
+    expect(literal.color).toMatchObject({ colorSpace: "srgb", alpha: 0.1 });
+  });
+
   it("converts paint styles: bound solid to reference, gradient to stops", () => {
     const styles = fileByPath(result, "styles.tokens.json").content;
     const solid = get(styles, ["styles", "color", "brand", "primary"]);
@@ -264,8 +274,55 @@ describe("convertExport", () => {
     expect(resolver.resolutionOrder).toEqual([
       { $ref: "#/sets/primitives" },
       { $ref: "#/modifiers/semantic-colors" },
-      { $ref: "#/sets/styles" }
+      { $ref: "#/sets/styles" },
+      { $ref: "#/sets/component-styles" }
     ]);
+    expect(resolver.sets["component-styles"].sources).toEqual([{ $ref: "component-styles.tokens.json" }]);
+  });
+
+  it("exports effect styles on components and their inner layers as shadow references", () => {
+    const tree = fileByPath(result, "component-styles.tokens.json").content;
+    expect(get(tree, ["component-styles", "Menu", "elevation"])).toEqual({
+      $type: "shadow",
+      $value: "{styles.shadow.elevation.2}"
+    });
+    expect(get(tree, ["component-styles", "Menu", "Panel", "elevation"]).$value).toBe("{styles.shadow.elevation.4}");
+  });
+
+  it("exports only variants whose effect style differs from the default variant", () => {
+    const button = get(fileByPath(result, "component-styles.tokens.json").content, ["component-styles", "Button"]);
+    expect(button.elevation.$value).toBe("{styles.shadow.elevation.2}");
+    expect(button["state-hover"].elevation.$value).toBe("{styles.shadow.elevation.4}");
+    expect(button["state-pressed"]).toBeUndefined();
+    const disabled = button["state-disabled"].elevation;
+    expect(disabled.$type).toBe("shadow");
+    expect(disabled.$value.color.alpha).toBe(0);
+    expect(disabled.$extensions["io.github.gvlekke.figma-dtcg-design-tokens"].effectStyle).toBe("none");
+  });
+
+  it("references library effect styles on components with a warning", () => {
+    const data = makeFixture();
+    data.components = [
+      {
+        id: "c-card",
+        name: "Card",
+        variants: [{ properties: {}, isDefault: true, effects: [{ layerPath: [], styleId: "s-remote" }] }]
+      }
+    ];
+    data.componentEffectStyles = { "s-remote": { name: "library/raised", remote: true } };
+    const result = convertExport(data);
+    const token = get(fileByPath(result, "component-styles.tokens.json").content, ["component-styles", "Card", "elevation"]);
+    expect(token.$value).toBe("{styles.shadow.library.raised}");
+    expect(result.warnings.some((w) => w.item === "Card/elevation (library/raised)")).toBe(true);
+  });
+
+  it("leaves out the component styles file when no component uses an effect style", () => {
+    const data = makeFixture();
+    data.components = [];
+    const result = convertExport(data);
+    expect(result.files.some((f) => f.path === "component-styles.tokens.json")).toBe(false);
+    const resolver = fileByPath(result, "resolver.json").content as any;
+    expect(resolver.sets["component-styles"]).toBeUndefined();
   });
 
   it("only warns about the unrepresentable boolean variable", () => {
@@ -316,6 +373,14 @@ describe("diffTokenFile", () => {
     expect(diff.added).toEqual(["primitives.feature.rounded"]);
     expect(diff.changed).toEqual(["primitives.space.md"]);
     expect(diff.removed).toEqual(["primitives.extra"]);
+  });
+
+  it("detects changes in files without tokens, such as resolver.json", () => {
+    const resolver = fileByPath(result, "resolver.json").content;
+    const old = JSON.parse(JSON.stringify(resolver));
+    old.resolutionOrder.pop();
+    expect(diffTokenFile("resolver.json", JSON.stringify(old), resolver).status).toBe("modified");
+    expect(diffTokenFile("resolver.json", JSON.stringify(resolver), resolver).status).toBe("unchanged");
   });
 
   it("flattens nested groups to dot paths", () => {

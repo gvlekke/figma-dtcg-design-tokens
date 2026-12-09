@@ -19,12 +19,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Effect styles applied to components are exported to a new `component-styles.tokens.json`, as `shadow` tokens that reference the effect style token, e.g. `component-styles.Menu.elevation` → `{styles.shadow.elevation.2}`. Effect styles on inner layers get the layer name in the path (`Menu.Panel.elevation`). For component sets, the default variant is exported and other variants only where their effect style differs (`Button.state-hover.elevation`). A variant without the default's effect style gets a transparent zero shadow marked `$extensions[…].effectStyle: "none"`. Nested instances are not entered. The file is added to `resolver.json` after `styles`. You no longer need string variables naming the shadow style.
 - `AGENTS.md` with project structure, commands, workflow and conventions for AI coding agents, and a `CLAUDE.md` that imports it.
 - Color variables that alias another color with an opacity override are exported as a literal color with the combined alpha. Aliases into another collection resolve in that collection's default mode, with a warning when it has multiple modes.
 - The plugin shows its version and the build times of its UI and main code in a footer, so you can check which build Figma has loaded after rebuilding.
 
 ### Fixed
 
+- `resolver.json` is updated on push when it changes, for example when `component-styles.tokens.json` is added. Before, files were compared only by their tokens, so `resolver.json` (which has none) stayed unchanged once it existed in the repo. Changes to group-level `$description` or `$extensions` are now pushed too.
+- Variables bound inside effect styles (shadow color, X/Y offset, blur and spread) are now exported as references such as `{primitives.shadow.blur.md}` in the `shadow` tokens of `styles.tokens.json`, instead of the resolved literal values.
 - A target branch that does not exist in the project is now reported when comparing, with the branch name, instead of showing every file as new and then failing the push with GitLab's "invalid reference name" error.
 
 ## [0.1.0] - 2026-08-14

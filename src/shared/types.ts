@@ -69,6 +69,8 @@ export interface ShadowEffectData {
   offset: { x: number; y: number };
   radius: number;
   spread: number;
+  /** Variable ids bound to the shadow's fields */
+  boundVariables: Partial<Record<"color" | "offsetX" | "offsetY" | "radius" | "spread", string>>;
 }
 
 export interface EffectStyleData {
@@ -104,6 +106,34 @@ export interface StylesData {
   paint: PaintStyleData[];
 }
 
+/** A layer inside a component that has an effect style applied. */
+export interface ComponentEffectUsage {
+  /** Layer names from the component root down to the layer; [] for the root itself */
+  layerPath: string[];
+  styleId: string;
+}
+
+export interface ComponentVariantData {
+  /** Variant property values, e.g. { Type: "Filled", State: "Hover" }; {} for a plain component */
+  properties: Record<string, string>;
+  isDefault: boolean;
+  effects: ComponentEffectUsage[];
+}
+
+/** A component set (or a standalone component, with a single variant). */
+export interface ComponentData {
+  id: string;
+  /** Component (set) name, slash-separated groups */
+  name: string;
+  variants: ComponentVariantData[];
+}
+
+/** Effect style referenced by a component, local or from a library. */
+export interface EffectStyleRef {
+  name: string;
+  remote: boolean;
+}
+
 /**
  * A warning split into a fixed message and the variable, style or token it is
  * about, so the UI can list each message once with all affected items.
@@ -118,6 +148,10 @@ export interface ExportData {
   collections: CollectionData[];
   aliasTargets: Record<string, AliasTarget>;
   styles: StylesData;
+  /** Components that use effect styles; components without any are left out */
+  components: ComponentData[];
+  /** Effect styles used by those components, by style id */
+  componentEffectStyles: Record<string, EffectStyleRef>;
   /** Warnings gathered while reading the Figma document */
   warnings: Warning[];
 }

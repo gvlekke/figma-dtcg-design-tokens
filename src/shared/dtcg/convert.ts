@@ -1,6 +1,7 @@
 import type {
   AliasTarget,
   CollectionData,
+  ComponentVariantData,
   ExportData,
   PaintStyleData,
   StylesData,
@@ -16,6 +17,10 @@ import { buildResolver } from "./resolver";
 export const FIGMA_EXTENSION_KEY = "io.github.gvlekke.figma-dtcg-design-tokens";
 export const STYLES_ROOT_GROUP = "styles";
 export const STYLES_FILE = "styles.tokens.json";
+export const COMPONENT_STYLES_ROOT_GROUP = "component-styles";
+export const COMPONENT_STYLES_FILE = "component-styles.tokens.json";
+/** Token name for the effect style of a component or one of its layers. */
+export const COMPONENT_EFFECT_TOKEN = "elevation";
 export const RESOLVER_FILE = "resolver.json";
 
 /**
@@ -361,11 +366,16 @@ function stylesTree(
       continue;
     }
     const shadows = style.shadows.map((s) => ({
-      color: rgbaToDtcgColor(s.color.r, s.color.g, s.color.b, s.color.a),
-      offsetX: px(round(s.offset.x)),
-      offsetY: px(round(s.offset.y)),
-      blur: px(round(s.radius)),
-      spread: px(round(s.spread)),
+      color: boundOrLiteral(
+        s.boundVariables.color,
+        rgbaToDtcgColor(s.color.r, s.color.g, s.color.b, s.color.a),
+        aliasTargets,
+        warnings
+      ),
+      offsetX: boundOrLiteral(s.boundVariables.offsetX, px(round(s.offset.x)), aliasTargets, warnings),
+      offsetY: boundOrLiteral(s.boundVariables.offsetY, px(round(s.offset.y)), aliasTargets, warnings),
+      blur: boundOrLiteral(s.boundVariables.radius, px(round(s.radius)), aliasTargets, warnings),
+      spread: boundOrLiteral(s.boundVariables.spread, px(round(s.spread)), aliasTargets, warnings),
       ...(s.type === "INNER_SHADOW" ? { inset: true } : {})
     }));
     const token: TokenNode = {
@@ -387,6 +397,112 @@ function stylesTree(
   if (Object.keys(color).length > 0) groups.color = color;
   if (Object.keys(groups).length === 0) return null;
   return { [STYLES_ROOT_GROUP]: groups };
+}
+
+/**
+ * Stand-in for "no effect style" on a variant whose default has one: DTCG has
+ * no "none" shadow, so a fully transparent zero shadow is emitted and the
+ * meaning kept in the extension.
+ */
+function noShadowToken(): TokenNode {
+  return {
+    $type: "shadow",
+    $value: {
+      color: rgbaToDtcgColor(0, 0, 0, 0),
+      offsetX: px(0),
+      offsetY: px(0),
+      blur: px(0),
+      spread: px(0)
+    },
+    $extensions: { [FIGMA_EXTENSION_KEY]: { effectStyle: "none" } }
+  };
+}
+
+/** Effect styles per layer, keyed by the layer path. */
+function effectsByLayer(
+  variant: ComponentVariantData,
+  item: string,
+  warnings: Warning[]
+): Map<string, { layerPath: string[]; styleId: string }> {
+  const map = new Map<string, { layerPath: string[]; styleId: string }>();
+  for (const effect of variant.effects) {
+    const key = effect.layerPath.join("\u0000");
+    if (map.has(key)) {
+      warnings.push({
+        message: "Component layers with the same name path, only the first one's effect style exported",
+        item: [item, ...effect.layerPath].join(" > ")
+      });
+      continue;
+    }
+    map.set(key, effect);
+  }
+  return map;
+}
+
+/** Variant path segment from the properties that differ from the default, e.g. "state-hover". */
+function variantSegment(variant: ComponentVariantData, defaults: ComponentVariantData): string {
+  return Object.entries(variant.properties)
+    .filter(([key, value]) => defaults.properties[key] !== value)
+    .map(([key, value]) => `${slugify(key)}-${slugify(value)}`)
+    .join("-");
+}
+
+function componentStylesTree(data: ExportData, warnings: Warning[]): TokenNode | null {
+  const tree: TokenNode = {};
+  const exportedShadowStyles = new Set(data.styles.effect.filter((s) => s.shadows.length > 0).map((s) => s.id));
+
+  const reference = (styleId: string, item: string): string | null => {
+    const style = data.componentEffectStyles[styleId];
+    if (!style) return null; // reported while reading
+    if (style.remote) {
+      warnings.push({
+        message: "Components using library effect styles, references emitted to tokens outside this export",
+        item: `${item} (${style.name})`
+      });
+    } else if (!exportedShadowStyles.has(styleId)) {
+      warnings.push({ message: "Components using effect styles without shadow effects, skipped", item: `${item} (${style.name})` });
+      return null;
+    }
+    return toReference(STYLES_ROOT_GROUP, `shadow/${style.name}`);
+  };
+
+  for (const component of data.components) {
+    const defaults = component.variants.find((v) => v.isDefault) ?? component.variants[0];
+    if (!defaults) continue;
+    const defaultEffects = effectsByLayer(defaults, component.name, warnings);
+    const basePath = nameToPath(component.name);
+    const layerPath = (path: string[]) => path.flatMap(nameToPath);
+
+    for (const effect of defaultEffects.values()) {
+      const path = [...basePath, ...layerPath(effect.layerPath), COMPONENT_EFFECT_TOKEN];
+      const ref = reference(effect.styleId, path.join("/"));
+      if (ref) insertToken(tree, path, { $type: "shadow", $value: ref }, warnings);
+    }
+
+    // Other variants: only layers whose effect style differs from the default variant
+    for (const variant of component.variants) {
+      if (variant === defaults) continue;
+      const segment = variantSegment(variant, defaults);
+      if (!segment) continue;
+      const effects = effectsByLayer(variant, `${component.name} (${segment})`, warnings);
+      const keys = new Set([...defaultEffects.keys(), ...effects.keys()]);
+      for (const key of keys) {
+        const own = effects.get(key);
+        const base = defaultEffects.get(key);
+        if (own?.styleId === base?.styleId) continue;
+        const path = [...basePath, segment, ...layerPath((own ?? base)!.layerPath), COMPONENT_EFFECT_TOKEN];
+        if (!own) {
+          insertToken(tree, path, noShadowToken(), warnings);
+          continue;
+        }
+        const ref = reference(own.styleId, path.join("/"));
+        if (ref) insertToken(tree, path, { $type: "shadow", $value: ref }, warnings);
+      }
+    }
+  }
+
+  if (Object.keys(tree).length === 0) return null;
+  return { [COMPONENT_STYLES_ROOT_GROUP]: tree };
 }
 
 export function collectionHasAliases(collection: CollectionData): boolean {
@@ -423,9 +539,14 @@ export function convertExport(data: ExportData): ConversionResult {
     files.push({ path: STYLES_FILE, content: styles });
   }
 
+  const componentStyles = componentStylesTree(data, warnings);
+  if (componentStyles) {
+    files.push({ path: COMPONENT_STYLES_FILE, content: componentStyles });
+  }
+
   files.push({
     path: RESOLVER_FILE,
-    content: buildResolver(data, styles !== null)
+    content: buildResolver(data, styles !== null, componentStyles !== null)
   });
 
   return { files, warnings };

@@ -48,6 +48,12 @@ function readEffectStyles(styles: EffectStyle[], warnings: Warning[]): EffectSty
     const skipped = new Set<string>();
     for (const effect of s.effects) {
       if (effect.type === "DROP_SHADOW" || effect.type === "INNER_SHADOW") {
+        const bound: ShadowEffectData["boundVariables"] = {};
+        const bv = effect.boundVariables ?? {};
+        for (const key of ["color", "offsetX", "offsetY", "radius", "spread"] as const) {
+          const alias = bv[key];
+          if (alias) bound[key] = alias.id;
+        }
         shadows.push({
           type: effect.type,
           color: {
@@ -58,7 +64,8 @@ function readEffectStyles(styles: EffectStyle[], warnings: Warning[]): EffectSty
           },
           offset: { x: effect.offset.x, y: effect.offset.y },
           radius: effect.radius,
-          spread: effect.spread ?? 0
+          spread: effect.spread ?? 0,
+          boundVariables: bound
         });
       } else {
         skipped.add(effect.type);

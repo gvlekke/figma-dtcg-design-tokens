@@ -1,6 +1,7 @@
 import type { ExportData, MainToUiMessage, UiToMainMessage, Warning } from "../shared/types";
 import { readVariables } from "./readVariables";
 import { readStyles } from "./readStyles";
+import { readComponents } from "./readComponents";
 import { loadSettings, savePat, saveSettings } from "./storage";
 import { buildTime } from "virtual:build-info";
 
@@ -14,11 +15,14 @@ async function exportTokens(): Promise<ExportData> {
   const warnings: Warning[] = [];
   const { collections, aliasTargets } = await readVariables(warnings);
   const styles = await readStyles(warnings);
+  const { components, componentEffectStyles } = await readComponents(warnings);
   return {
     fileName: figma.root.name,
     collections,
     aliasTargets,
     styles,
+    components,
+    componentEffectStyles,
     warnings
   };
 }

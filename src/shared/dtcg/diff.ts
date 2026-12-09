@@ -90,7 +90,9 @@ export function diffTokenFile(
     if (!newTokens.has(tokenPath)) removed.push(tokenPath);
   }
 
-  const status =
-    added.length + removed.length + changed.length > 0 ? "modified" : "unchanged";
+  // resolver.json has no tokens, and groups carry $description/$extensions of
+  // their own: changes there only show up when comparing the whole document.
+  const tokensChanged = added.length + removed.length + changed.length > 0;
+  const status = tokensChanged || stable(oldDoc) !== stable(newContent) ? "modified" : "unchanged";
   return { path, status, added, removed, changed };
 }

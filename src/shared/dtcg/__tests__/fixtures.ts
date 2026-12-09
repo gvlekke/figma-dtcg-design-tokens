@@ -5,6 +5,8 @@ import type { ExportData } from "../../types";
  * - "Primitives": single mode, colors + floats with various scopes + string/boolean
  * - "Semantic Colors": two modes (Light default, Dark), aliases into Primitives
  * - styles: text, effect (multi shadow), paint (solid bound to variable, gradient)
+ * - components: "Menu" (effect styles on root and an inner layer), "Button"
+ *   set (Hover differs from default, Pressed equals it, Disabled has none)
  */
 export function makeFixture(): ExportData {
   return {
@@ -154,14 +156,32 @@ export function makeFixture(): ExportData {
               color: { r: 0, g: 0, b: 0, a: 0.2 },
               offset: { x: 0, y: 2 },
               radius: 8,
-              spread: 0
+              spread: 0,
+              boundVariables: { color: "v-blue", radius: "v-space" }
             },
             {
               type: "INNER_SHADOW",
               color: { r: 1, g: 1, b: 1, a: 0.1 },
               offset: { x: 0, y: 1 },
               radius: 0,
-              spread: 0
+              spread: 0,
+              boundVariables: {}
+            }
+          ],
+          skippedEffectTypes: []
+        },
+        {
+          id: "s-elev-4",
+          name: "elevation/4",
+          description: "",
+          shadows: [
+            {
+              type: "DROP_SHADOW",
+              color: { r: 0, g: 0, b: 0, a: 0.3 },
+              offset: { x: 0, y: 4 },
+              radius: 16,
+              spread: 0,
+              boundVariables: {}
             }
           ],
           skippedEffectTypes: []
@@ -194,6 +214,48 @@ export function makeFixture(): ExportData {
           skippedPaintTypes: []
         }
       ]
+    },
+    components: [
+      {
+        id: "c-menu",
+        name: "Menu",
+        variants: [
+          {
+            properties: {},
+            isDefault: true,
+            effects: [
+              { layerPath: [], styleId: "s-elev" },
+              { layerPath: ["Panel"], styleId: "s-elev-4" }
+            ]
+          }
+        ]
+      },
+      {
+        id: "c-button",
+        name: "Button",
+        variants: [
+          {
+            properties: { Type: "Filled", State: "Default" },
+            isDefault: true,
+            effects: [{ layerPath: [], styleId: "s-elev" }]
+          },
+          {
+            properties: { Type: "Filled", State: "Hover" },
+            isDefault: false,
+            effects: [{ layerPath: [], styleId: "s-elev-4" }]
+          },
+          {
+            properties: { Type: "Filled", State: "Pressed" },
+            isDefault: false,
+            effects: [{ layerPath: [], styleId: "s-elev" }]
+          },
+          { properties: { Type: "Filled", State: "Disabled" }, isDefault: false, effects: [] }
+        ]
+      }
+    ],
+    componentEffectStyles: {
+      "s-elev": { name: "elevation/2", remote: false },
+      "s-elev-4": { name: "elevation/4", remote: false }
     },
     warnings: []
   };

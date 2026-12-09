@@ -6,9 +6,14 @@ import { slugify } from "./names";
  * - single-mode collection  -> set with one source file
  * - multi-mode collection   -> modifier with one context per mode
  * - styles                  -> trailing set (styles may reference variables)
+ * - component styles        -> last set (references the styles)
  * Alias-free sets are ordered first so references resolve onto already-merged tokens.
  */
-export function buildResolver(data: ExportData, includeStyles: boolean): Record<string, unknown> {
+export function buildResolver(
+  data: ExportData,
+  includeStyles: boolean,
+  includeComponentStyles = false
+): Record<string, unknown> {
   const sets: Record<string, unknown> = {};
   const modifiers: Record<string, unknown> = {};
   const setOrder: Array<{ name: string; hasAliases: boolean }> = [];
@@ -48,6 +53,10 @@ export function buildResolver(data: ExportData, includeStyles: boolean): Record<
     ...modifierOrder.map((m) => ({ $ref: `#/modifiers/${m}` }))
   ];
   if (includeStyles) resolutionOrder.push({ $ref: "#/sets/styles" });
+  if (includeComponentStyles) {
+    sets["component-styles"] = { sources: [{ $ref: "component-styles.tokens.json" }] };
+    resolutionOrder.push({ $ref: "#/sets/component-styles" });
+  }
 
   const document: Record<string, unknown> = {
     $schema: "https://www.designtokens.org/schemas/2025.10/resolver.json",
