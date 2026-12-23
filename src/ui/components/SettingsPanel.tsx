@@ -3,13 +3,14 @@ import type { GitLabSettings } from "../../shared/types";
 import { GitLabClient, GitLabError } from "../gitlab";
 
 interface Props {
+  hidden: boolean;
   settings: GitLabSettings;
   pat: string;
   onChange: (settings: GitLabSettings) => void;
   onPatChange: (pat: string) => void;
 }
 
-export function SettingsPanel({ settings, pat, onChange, onPatChange }: Props) {
+export function SettingsPanel({ hidden, settings, pat, onChange, onPatChange }: Props) {
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -38,7 +39,7 @@ export function SettingsPanel({ settings, pat, onChange, onPatChange }: Props) {
   }
 
   return (
-    <div class="panel">
+    <div class="panel" hidden={hidden}>
       <label>
         GitLab instance URL
         <input
@@ -75,7 +76,7 @@ export function SettingsPanel({ settings, pat, onChange, onPatChange }: Props) {
 
       <label>
         Token directory
-        <span class="hint">Repo directory the token files live in. Branch, push flow and commit message are on the Push tab.</span>
+        <span class="hint">Repo directory the token files live in. Push method, branch and commit message are on the Push tab.</span>
         <input
           placeholder="tokens"
           value={settings.basePath}

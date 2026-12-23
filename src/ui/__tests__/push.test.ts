@@ -3,7 +3,7 @@ import { convertExport } from "../../shared/dtcg/convert";
 import { makeFixture } from "../../shared/dtcg/__tests__/fixtures";
 import { DEFAULT_SETTINGS, type GitLabSettings } from "../../shared/types";
 import { joinRepoPath, type GitLabClient, type TreeEntry } from "../gitlab";
-import { buildCommitActions, planPush, pushTokens, serializeFile } from "../push";
+import { buildCommitActions, planPush, pushTokens, resolveBranchName, serializeFile } from "../push";
 
 const settings: GitLabSettings = {
   ...DEFAULT_SETTINGS,
@@ -157,6 +157,42 @@ describe("pushTokens", () => {
       expect.stringContaining("primitives.tokens.json")
     );
     expect(outcome.mergeRequestUrl).toBe("https://gitlab.example.com/mr/7");
+  });
+
+  it("names the merge request branch after the custom template", async () => {
+    const mrSettings = { ...settings, flow: "mr" as const, mrBranchTemplate: "design/tokens-{timestamp}" };
+    const client = fakeClient({});
+    const plan = await planPush(client, mrSettings, files);
+    await pushTokens(client, mrSettings, files, plan, "chore: sync tokens");
+    expect(client.createBranch.mock.calls[0][0]).toMatch(/^design\/tokens-\d{4}-\d{2}-\d{2}T/);
+  });
+
+  it("refuses a merge request branch that already exists or equals the target", async () => {
+    const client = fakeClient({}, { branches: ["main", "design/tokens"] });
+    for (const mrBranchTemplate of ["design/tokens", "main"]) {
+      const mrSettings = { ...settings, flow: "mr" as const, mrBranchTemplate };
+      const plan = await planPush(client, mrSettings, files);
+      await expect(pushTokens(client, mrSettings, files, plan, "msg")).rejects.toThrow(
+        mrBranchTemplate === "main" ? /same as the target branch/ : /already exists/
+      );
+    }
+    expect(client.createBranch).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveBranchName", () => {
+  const now = new Date("2026-12-22T15:04:05.123Z");
+
+  it("replaces every {timestamp} with a git-safe UTC stamp", () => {
+    expect(resolveBranchName("figma-tokens/{timestamp}", now)).toBe("figma-tokens/2026-12-22T15-04-05-123");
+    expect(resolveBranchName("a-{timestamp}-{timestamp}", now)).toBe(
+      "a-2026-12-22T15-04-05-123-2026-12-22T15-04-05-123"
+    );
+  });
+
+  it("keeps fixed names and falls back to the default when empty", () => {
+    expect(resolveBranchName(" design/tokens ", now)).toBe("design/tokens");
+    expect(resolveBranchName("  ", now)).toBe("figma-tokens/2026-12-22T15-04-05-123");
   });
 
   it("refuses to push when there is nothing to change", async () => {

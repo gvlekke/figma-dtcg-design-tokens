@@ -165,8 +165,16 @@ export interface GitLabSettings {
   /** Repo directory the token files live in, e.g. "tokens" */
   basePath: string;
   flow: "commit" | "mr";
+  /**
+   * Name of the branch the merge request flow creates; `{timestamp}` is
+   * replaced by the push time. Empty means DEFAULT_MR_BRANCH_TEMPLATE.
+   */
+  mrBranchTemplate: string;
   commitMessageTemplate: string;
 }
+
+/** Merge request branch name used while the setting is left empty. */
+export const DEFAULT_MR_BRANCH_TEMPLATE = "figma-tokens/{timestamp}";
 
 export const DEFAULT_SETTINGS: GitLabSettings = {
   instanceUrl: "",
@@ -174,6 +182,7 @@ export const DEFAULT_SETTINGS: GitLabSettings = {
   targetBranch: "main",
   basePath: "tokens",
   flow: "commit",
+  mrBranchTemplate: "",
   commitMessageTemplate: "chore(tokens): sync design tokens from Figma"
 };
 

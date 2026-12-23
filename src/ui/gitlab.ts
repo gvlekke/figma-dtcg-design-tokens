@@ -13,6 +13,12 @@ export interface TreeEntry {
   type: "blob" | "tree";
 }
 
+export interface BranchInfo {
+  name: string;
+  default: boolean;
+  protected: boolean;
+}
+
 export interface CommitAction {
   action: "create" | "update" | "delete";
   file_path: string;
@@ -182,6 +188,21 @@ export class GitLabClient {
       if (error instanceof GitLabError && error.status === 404) return false;
       throw error;
     }
+  }
+
+  /** Branch names, at most `limit` of them, in GitLab's order (alphabetical). */
+  async listBranches(limit = 500): Promise<BranchInfo[]> {
+    const branches: BranchInfo[] = [];
+    for (let page = 1; branches.length < limit; page += 1) {
+      const query = new URLSearchParams({ per_page: "100", page: String(page) });
+      const batch = await this.request<BranchInfo[]>(`/repository/branches?${query.toString()}`);
+      if (!batch || batch.length === 0) break;
+      branches.push(
+        ...batch.map((b) => ({ name: b.name, default: b.default, protected: b.protected }))
+      );
+      if (batch.length < 100) break;
+    }
+    return branches.slice(0, limit);
   }
 
   createBranch(branch: string, ref: string): Promise<unknown> {

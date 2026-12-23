@@ -1,4 +1,4 @@
-import type { GitLabSettings } from "../shared/types";
+import { DEFAULT_MR_BRANCH_TEMPLATE, type GitLabSettings } from "../shared/types";
 import { diffTokenFile, type FileDiff } from "../shared/dtcg/diff";
 import type { TokenFile } from "../shared/dtcg/convert";
 import { GitLabClient, joinRepoPath, type CommitAction } from "./gitlab";
@@ -100,9 +100,31 @@ export function buildCommitActions(
   return actions;
 }
 
-function branchName(): string {
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").replace("Z", "");
-  return `figma-tokens/${stamp}`;
+export const TIMESTAMP_PLACEHOLDER = "{timestamp}";
+
+/**
+ * Branch name for the merge request flow: the template with every
+ * `{timestamp}` replaced by a git-safe UTC stamp, e.g. 2026-12-22T15-04-05-123.
+ * An empty template falls back to the default.
+ */
+export function resolveBranchName(template: string, now = new Date()): string {
+  const stamp = now.toISOString().replace(/[:.]/g, "-").replace("Z", "");
+  const name = template.trim() || DEFAULT_MR_BRANCH_TEMPLATE;
+  return name.split(TIMESTAMP_PLACEHOLDER).join(stamp);
+}
+
+/** The merge request branch must be new and differ from the target. */
+async function assertNewBranch(client: GitLabClient, branch: string, target: string): Promise<void> {
+  if (branch === target.trim()) {
+    throw new Error(
+      `The new branch name '${branch}' is the same as the target branch. Choose another name on the Push tab.`
+    );
+  }
+  if (await client.branchExists(branch)) {
+    throw new Error(
+      `Branch '${branch}' already exists. Choose another name on the Push tab, or include ${TIMESTAMP_PLACEHOLDER} to make it unique.`
+    );
+  }
 }
 
 export async function pushTokens(
@@ -122,7 +144,8 @@ export async function pushTokens(
     return { branch: settings.targetBranch, commitUrl: commit.web_url };
   }
 
-  const branch = branchName();
+  const branch = resolveBranchName(settings.mrBranchTemplate);
+  await assertNewBranch(client, branch, settings.targetBranch);
   await client.createBranch(branch, settings.targetBranch);
   const commit = await client.commit(branch, commitMessage, actions);
   const summary = plan.diffs

@@ -89,25 +89,29 @@ export function App() {
         </div>
       )}
 
-      {tab === "export" && (
-        <ExportPanel data={data} conversion={conversion} loading={loading} onReload={reload} />
-      )}
-      {tab === "push" && (
-        <PushPanel
-          settings={settings}
-          pat={pat}
-          conversion={conversion}
-          onChange={updateSettings}
-        />
-      )}
-      {tab === "settings" && (
-        <SettingsPanel
-          settings={settings}
-          pat={pat}
-          onChange={updateSettings}
-          onPatChange={updatePat}
-        />
-      )}
+      {/* Panels stay mounted so expanded sections, scroll position and the
+          push comparison survive switching tabs. */}
+      <ExportPanel
+        hidden={tab !== "export"}
+        data={data}
+        conversion={conversion}
+        loading={loading}
+        onReload={reload}
+      />
+      <PushPanel
+        hidden={tab !== "push"}
+        settings={settings}
+        pat={pat}
+        conversion={conversion}
+        onChange={updateSettings}
+      />
+      <SettingsPanel
+        hidden={tab !== "settings"}
+        settings={settings}
+        pat={pat}
+        onChange={updateSettings}
+        onPatChange={updatePat}
+      />
 
       <footer class="build-info muted mono">
         v{version} · UI {formatBuildTime(buildTime)} · main{" "}

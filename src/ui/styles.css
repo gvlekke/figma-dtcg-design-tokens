@@ -55,6 +55,10 @@ body {
   gap: 12px;
 }
 
+.panel[hidden] {
+  display: none;
+}
+
 .footer {
   flex: 0 0 auto;
   display: flex;
@@ -227,6 +231,91 @@ ul.list {
 .badge.removed {
   background: var(--figma-color-bg-danger-tertiary, #fff2f0);
   color: var(--figma-color-text-danger, #b3200a);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+label.choice {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--figma-color-border, #e6e6e6);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+label.choice.selected {
+  border-color: var(--figma-color-border-brand-strong, #0d99ff);
+  background: var(--figma-color-bg-brand-tertiary, #e5f4ff);
+}
+
+label.choice input {
+  margin: 1px 0 0;
+}
+
+label.choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary {
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--figma-color-bg-secondary, #f5f5f5);
+}
+
+ul.field-list {
+  margin: 2px 0 4px;
+  padding-left: 14px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field {
+  opacity: 0.7;
+}
+
+.diff-before {
+  color: var(--figma-color-text-danger, #b3200a);
+}
+
+.diff-after {
+  color: var(--figma-color-text-success, #0f7a41);
+}
+
+details.token-value {
+  margin: 2px 0 4px 14px;
+}
+
+.field-diff {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-diff pre {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  white-space: pre-wrap;
+  word-break: break-all;
+  font: inherit;
+}
+
+.field-diff pre.diff-before {
+  background: var(--figma-color-bg-danger-tertiary, #fff2f0);
+}
+
+.field-diff pre.diff-after {
+  background: var(--figma-color-bg-success-tertiary, #eefaf3);
 }
 
 details summary {

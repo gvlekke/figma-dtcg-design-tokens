@@ -5,6 +5,7 @@ import { groupWarnings } from "../../shared/warnings";
 import { serializeFile } from "../push";
 
 interface Props {
+  hidden: boolean;
   data: ExportData | null;
   conversion: ConversionResult | null;
   loading: boolean;
@@ -20,7 +21,7 @@ function download(blob: Blob, fileName: string): void {
   URL.revokeObjectURL(url);
 }
 
-export function ExportPanel({ data, conversion, loading, onReload }: Props) {
+export function ExportPanel({ hidden, data, conversion, loading, onReload }: Props) {
   async function downloadZip() {
     if (!conversion) return;
     const zip = new JSZip();
@@ -30,9 +31,11 @@ export function ExportPanel({ data, conversion, loading, onReload }: Props) {
     download(await zip.generateAsync({ type: "blob" }), "design-tokens.zip");
   }
 
-  if (loading || !data || !conversion) {
+  // Only the first read replaces the panel; a re-read keeps the current
+  // content (and its expanded sections) until the new export arrives.
+  if (!data || !conversion) {
     return (
-      <div class="panel">
+      <div class="panel" hidden={hidden}>
         <p class="muted">Reading variables and styles from this file…</p>
       </div>
     );
@@ -43,7 +46,7 @@ export function ExportPanel({ data, conversion, loading, onReload }: Props) {
   const styleCount = data.styles.text.length + data.styles.effect.length + data.styles.paint.length;
 
   return (
-    <div class="panel">
+    <div class="panel" hidden={hidden}>
       <p>
         <strong>{variableCount}</strong> variables in <strong>{data.collections.length}</strong>{" "}
         collections, <strong>{styleCount}</strong> styles → <strong>{conversion.files.length}</strong>{" "}
@@ -54,7 +57,9 @@ export function ExportPanel({ data, conversion, loading, onReload }: Props) {
         <div class="card" key={collection.id}>
           <div class="row">
             <h3 class="grow">{collection.name}</h3>
-            <span class="badge">{collection.variables.length} variables</span>
+            <span class="badge">
+              {collection.variables.length} {collection.variables.length === 1 ? "variable" : "variables"}
+            </span>
           </div>
           <p class="muted">
             {collection.modes.length === 1
@@ -75,7 +80,9 @@ export function ExportPanel({ data, conversion, loading, onReload }: Props) {
 
       {warningGroups.length > 0 && (
         <details class="banner warning">
-          <summary>{warningGroups.length} conversion warnings</summary>
+          <summary>
+            {warningGroups.length} conversion {warningGroups.length === 1 ? "warning" : "warnings"}
+          </summary>
           <div>
             <ul class="list">
               {warningGroups.map((group) =>
@@ -106,8 +113,8 @@ export function ExportPanel({ data, conversion, loading, onReload }: Props) {
       )}
 
       <div class="row">
-        <button class="secondary" onClick={onReload}>
-          Re-read from Figma
+        <button class="secondary" onClick={onReload} disabled={loading}>
+          {loading ? "Reading…" : "Re-read from Figma"}
         </button>
         <button class="secondary" onClick={downloadZip}>
           Download .zip

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { convertExport, fontStyleToWeight } from "../convert";
 import { rgbaToDtcgColor } from "../color";
 import { nameToPath, slugify, toReference } from "../names";
-import { diffTokenFile, flattenTokens } from "../diff";
+import { diffTokenFile, flattenTokens, formatFieldValue, isInlineChange } from "../diff";
 import { groupWarnings } from "../../warnings";
 import { makeFixture } from "./fixtures";
 
@@ -355,6 +355,8 @@ describe("diffTokenFile", () => {
     const diff = diffTokenFile("primitives.tokens.json", null, prim);
     expect(diff.status).toBe("new");
     expect(diff.added).toContain("primitives.blue.500");
+    const current = JSON.parse(JSON.stringify(prim));
+    expect(diff.values["primitives.blue.500"]).toEqual(current.primitives.blue["500"].$value);
   });
 
   it("detects unchanged files regardless of key order", () => {
@@ -373,6 +375,38 @@ describe("diffTokenFile", () => {
     expect(diff.added).toEqual(["primitives.feature.rounded"]);
     expect(diff.changed).toEqual(["primitives.space.md"]);
     expect(diff.removed).toEqual(["primitives.extra"]);
+    const current = JSON.parse(JSON.stringify(prim));
+    expect(diff.values).toEqual({
+      "primitives.feature.rounded": current.primitives.feature.rounded.$value,
+      "primitives.extra": 1
+    });
+    expect(diff.changes).toEqual([
+      {
+        path: "primitives.space.md",
+        fields: [{ field: "$value.value", before: 20, after: current.primitives.space.md.$value.value }]
+      }
+    ]);
+  });
+
+  it("reports field-level changes inside changed tokens", () => {
+    const old = JSON.parse(JSON.stringify(prim));
+    old.primitives.blue["500"].$value.hex = "#000000";
+    old.primitives.blue["500"].$value.components = [0, 0, 0];
+    old.primitives.blue["500"].$description = "old";
+    const diff = diffTokenFile("primitives.tokens.json", JSON.stringify(old), prim);
+    const fields = diff.changes.find((c) => c.path === "primitives.blue.500")!.fields;
+    const byField = Object.fromEntries(fields.map((f) => [f.field, f]));
+    // Arrays of numbers are compared whole, not per channel.
+    expect(byField["$value.components"].before).toEqual([0, 0, 0]);
+    expect(byField["$value.hex"].before).toBe("#000000");
+    expect(byField.$description.before).toBe("old");
+  });
+
+  it("decides which field changes fit inline", () => {
+    expect(isInlineChange({ field: "$value", before: "#000000", after: "#ffffff" })).toBe(true);
+    expect(isInlineChange({ field: "$value", after: { fontFamily: "Inter", fontSize: { value: 12, unit: "px" } } })).toBe(false);
+    expect(formatFieldValue(undefined)).toBe("(none)");
+    expect(formatFieldValue({ a: 1 }, true)).toBe('{\n  "a": 1\n}');
   });
 
   it("detects changes in files without tokens, such as resolver.json", () => {
