@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Added
+
+- The Push tab shows what changed in each changed token: the differing fields with old → new values inline when they are short, and expandable old and new JSON when they are longer. Added and removed tokens show their `$value` the same way. Files with few changed tokens open their token list automatically.
+- The branch on the Push tab is picked from the project's branches, loaded from GitLab (with a Reload button). It falls back to a text field when branches cannot be loaded or the repository is empty, and warns when the saved branch no longer exists.
+- The name of the branch the merge request flow creates can be set on the Push tab (left empty, it is `figma-tokens/{timestamp}`, shown as placeholder); `{timestamp}` is replaced by the push time. The push stops with a clear message when the name already exists or equals the target branch.
+- The Push tab warns when "Commit directly to a branch" targets the project's default branch, a protected branch, or a branch named `main` or `master`: the tokens land there without review.
+- Figma Community listing images in `docs/community/` (cover and four 1920×1080 slides), and `npm run community-assets` to regenerate them from the built plugin.
+
+### Changed
+
+- The Push tab asks first how to push (new branch and merge request, or commit directly to a branch) and then which branch, with a question that matches the chosen method and a summary of what the push will do, e.g. which branch the merge request targets.
+- Switching tabs no longer resets them: expanded sections, scroll position and the last comparison on the Push tab are kept. Re-reading from Figma keeps the Tokens tab visible until the new export arrives.
+
+### Fixed
+
+- The Tokens tab says "1 variable" and "1 conversion warning" instead of "1 variables" and "1 conversion warnings".
+
 ## [0.2.0] - 2026-12-09
 
 ### Changed

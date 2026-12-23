@@ -19,6 +19,7 @@ npm test           # vitest: conversion, resolver, diff, push planning, schema v
 npm run typecheck  # tsc --noEmit
 npm run build      # bundles src/main to dist/code.js and src/ui to dist/index.html
 npm run watch      # rebuild both bundles on change
+npm run community-assets  # after build: regenerate the Figma Community images in docs/community/
 ```
 
 ## Workflow

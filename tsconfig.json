@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "types": ["@figma/plugin-typings", "node"]
   },
-  "include": ["src", "vite.config.ts", "esbuild.config.mjs"]
+  "include": ["src", "scripts", "vite.config.ts", "esbuild.config.mjs"]
 }

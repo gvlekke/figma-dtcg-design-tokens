@@ -34,9 +34,9 @@ A [fine-grained personal access token](https://docs.gitlab.com/auth/tokens/fine_
 | --- | --- | --- | --- |
 | Project | Project | Read | **Test connection** |
 | Repository | Repository | Read | comparing against the target branch (tree listing, file reads) |
-| Repository | Branch | Read | checking the target branch |
+| Repository | Branch | Read | listing branches to pick from, checking the target branch |
 | Repository | Commit | Create | the push commit |
-| Repository | Branch | Create | merge request flow only: the `figma-tokens/<timestamp>` branch |
+| Repository | Branch | Create | merge request flow only: the new branch (`figma-tokens/<timestamp>` by default) |
 | Repository | Merge Request | Create | merge request flow only: opening the merge request |
 
 The plugin uses the REST API only, so **Code** (Git over HTTP) is not needed. Legacy personal, project and group access tokens need the `api` scope; `read_api` and `write_repository` are not enough.
@@ -45,15 +45,16 @@ GitLab also checks your own role in the project: Developer is enough for the mer
 
 **Test connection** verifies the URL, project and token before you try to push.
 
-The per-push options live on the **Push** tab, next to the diff they affect:
+The per-push options live on the **Push** tab, next to the diff they affect, in the order you choose them:
 
 | Field | Notes |
 | --- | --- |
-| Target branch | branch to commit to, or the merge request target; changing it clears the current comparison |
-| Push flow | commit straight to the target branch, or create a branch and open a merge request |
+| 1. Push method | create a new branch and open a merge request, or commit straight to a branch. Committing straight to the default branch, a protected branch, or `main`/`master` shows a warning |
+| 2. Branch | the merge request target, or the branch to commit to; picked from the project's branches (typed by hand when they cannot be loaded or the repo is empty). A summary below spells out what the push will do. Changing it clears the current comparison |
+| New branch name | merge request flow only: the branch created for each push. Left empty, it is `figma-tokens/{timestamp}`, shown as the field's placeholder. `{timestamp}` is replaced by the push time (UTC, e.g. `2026-12-22T15-04-05-123`). A fixed name without it works once: the push stops if the branch already exists or equals the target branch |
 | Commit message | message for the commit, also the merge request title |
 
-All three are remembered between sessions, like the settings above.
+All of them are remembered between sessions, like the settings above.
 
 ## Output
 
@@ -146,9 +147,11 @@ The **Tokens** tab lists every conversion warning, and **Download .zip** gets yo
 
 ## Pushing
 
-The **Push** tab compares the export against the target branch before anything is written: it fetches the current files and reports added, changed and removed tokens per file. Push is blocked when nothing changed.
+The **Push** tab compares the export against the target branch before anything is written: it fetches the current files and reports added, changed and removed tokens per file. For each changed token it lists the fields that differ (`$value.hex`, `$description`, …): short values are shown inline as old → new, longer ones (typography, shadows) expand to show the old and new JSON. Added and removed tokens show their `$value`, inline or expandable by the same rule. Push is blocked when nothing changed.
 
-All files go in a single atomic commit (`POST /repository/commits` with a `create`/`update`/`delete` action per file). In merge request mode the plugin creates a `figma-tokens/<timestamp>` branch, commits there, and opens a merge request that summarises the diff.
+Switching tabs keeps each tab's state, including expanded sections and the last comparison. The comparison is cleared when the export is re-read or the branch or token location changes.
+
+All files go in a single atomic commit (`POST /repository/commits` with a `create`/`update`/`delete` action per file). In merge request mode the plugin creates the new branch (`figma-tokens/<timestamp>` unless you set another name), commits there, and opens a merge request that summarises the diff.
 
 Only files this plugin generates (`*.tokens.json` and `resolver.json`) are ever updated or deleted, so anything else in the token directory — a README, a build config — is left alone. Generated files that the Figma file no longer produces are deleted, which keeps renamed collections from leaving orphans behind.
 
@@ -177,6 +180,17 @@ Style Dictionary 5.5 reads these files, resolves cross-file references, and hand
 npm test        # conversion, resolver, diff, push planning, DTCG schema validation
 npm run typecheck
 ```
+
+## Figma Community images
+
+`docs/community/` holds the listing images: `cover.png` and the carousel slides, all 1920×1080. Regenerate them after UI changes:
+
+```bash
+npm run build
+npm run community-assets   # needs Google Chrome installed
+```
+
+The script loads the built UI in headless Chrome with the test fixture and a mocked GitLab API, screenshots the Tokens and Push tabs, and composes the slides.
 
 ## License
 
